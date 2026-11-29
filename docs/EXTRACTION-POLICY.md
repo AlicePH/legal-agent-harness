@@ -3,7 +3,7 @@
 Это рабочая политика агента, который извлекает факты вида
 «изменяющий акт → тип изменения → норма → дата действия». Она собрана по
 размеченным данным датасета
-`lawful-good-project/legal-agent-calibrations` (снимок 2026-11-29): 26 записей
+`lawful-good-project/legal-agent-calibrations` (снимок 2026-11-29): 234 записи
 профиля `amendment` и 9 экспертных сессий с разборами ошибок. Сводные цифры —
 в [CALIBRATION-FINDINGS.md](CALIBRATION-FINDINGS.md).
 
