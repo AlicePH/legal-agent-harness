@@ -26,8 +26,17 @@ def _case():
 
 
 def _adapter(stdout):
+    # -X utf8: на Windows stdout процесса иначе кодируется в cp1251, и адаптер
+    # (он декодирует UTF-8) получает mojibake. CI на Linux этого не видел.
     return LocalProcessAdapter(
-        [sys.executable, "-c", "import sys; sys.stdout.write(sys.argv[1])", stdout]
+        [
+            sys.executable,
+            "-X",
+            "utf8",
+            "-c",
+            "import sys; sys.stdout.write(sys.argv[1])",
+            stdout,
+        ]
     )
 
 

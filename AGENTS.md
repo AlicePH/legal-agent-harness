@@ -18,22 +18,33 @@
    `approved` — автоматическое совпадение, а не юридическое одобрение.
 4. **Точная валидация.** `source` и `expected` проверяются на точный набор
    полей; лишние/пропущенные поля — ошибка.
-5. **Редакция секретов.** Любые события проходят через `Redactor`; токены,
+5. **Политика извлечения.** Для `amendment` действует
+   `docs/EXTRACTION-POLICY.md`, собранная по размеченным калибровкам. Норма
+   указывается до пункта/подпункта/абзаца, predicate выбирается по формуле
+   изменения, доказательство берётся из изменяющего акта. Не выдавайте сноску
+   консолидированного текста за цитату изменяющего акта.
+6. **Редакция секретов.** Любые события проходят через `Redactor`; токены,
    email, абсолютные локальные пути, ключи `token`/`secret`/`api_key`/`password`
    вырезаются.
-6. **Ограниченные повторы.** `max_rounds` по умолчанию `3`; цикл обязан
+7. **Ограниченные повторы.** `max_rounds` по умолчанию `3`; цикл обязан
    завершаться.
 
 ## Структура
 
 - `src/legal_agent_harness/core.py` — валидация, события, `run_case`, редакция.
 - `src/legal_agent_harness/adapters.py` — `ReplayAdapter`, `LocalProcessAdapter`.
-- `scripts/run_harness.py` — CLI (`validate-cases`, `run`, `replay`, `report`).
+- `src/legal_agent_harness/calibration.py` — импорт размеченных калибровок.
+- `src/legal_agent_harness/documents.py` — поиск и чтение локального корпуса.
+- `scripts/run_harness.py` — CLI (`validate-cases`, `run`, `replay`, `report`,
+  `import-calibrations`, `extract-documents`).
 - `schemas/calibration_case.schema.json` — JSON Schema кейса.
 - `examples/` — образцы кейсов и ответов.
 - `tests/test_harness.py` — модульные тесты (без сети).
 - `docs/AMENDMENT-EXTRACTION.md` — профиль извлечения изменений в НПА.
-- `examples/amendments.jsonl` — минимальные amendment-кейсы.
+- `docs/EXTRACTION-POLICY.md` — политика извлечения по размеченным данным.
+- `docs/CALIBRATION-FINDINGS.md` — сводка калибровочного датасета.
+- `examples/calibration_cases.jsonl` — кейсы, импортированные из датасета.
+- `tools/pravo_scraper.py` — поиск и загрузка актов с pravo.gov.ru.
 
 ## Соглашения
 

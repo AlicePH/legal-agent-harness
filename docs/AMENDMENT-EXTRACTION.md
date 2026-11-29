@@ -10,6 +10,22 @@
 Это не юридическая консультация. Любой результат требует проверки экспертом по
 официальному источнику.
 
+## Политика извлечения
+
+Перед разметкой прочитайте [EXTRACTION-POLICY.md](EXTRACTION-POLICY.md). Она
+собрана по размеченным данным `lawful-good-project/legal-agent-calibrations`
+(26 записей `amendment` и 9 экспертных сессий) и фиксирует:
+
+- обязательную координату нормы до пункта/подпункта/абзаца;
+- выбор predicate по формуле изменения, включая ловушку «дополнить словами»;
+- различие общей даты акта и специального срока вступления в силу;
+- требование дословной цитаты из изменяющего акта, а не из сноски
+  консолидированного текста;
+- краткое описание своими словами без выдуманных деталей.
+
+Сводные цифры датасета — в [CALIBRATION-FINDINGS.md](CALIBRATION-FINDINGS.md).
+Импортированные кейсы — в `examples/calibration_cases.jsonl`.
+
 ## Поля кейса
 
 Для `source.doc_type = "amending_act"` используйте `authority`, `jurisdiction`,
@@ -41,6 +57,26 @@ python scripts/run_harness.py replay \
   --cases examples/amendments.jsonl \
   --responses examples/amendments_responses.jsonl
 ```
+
+## Поиск, скачивание и локальный корпус
+
+```bash
+# Поиск по названию и периоду даты акта; только метаданные
+python tools/pravo_scraper.py \
+  --query "Гражданский кодекс" \
+  --document-date-from 2020-01-01 --document-date-to 2024-12-31 \
+  --metadata-only --output out/search-gk
+
+# Уже скачанные акты: каталог, все субдиректории и отдельные файлы
+python scripts/run_harness.py extract-documents \
+  --paths C:\corpus\laws D:\acts\147-fz.pdf \
+  --out out/corpus --cases out/corpus_cases.jsonl
+```
+
+`extract-documents` обходит субдиректории по умолчанию; `--no-recursive`
+оставляет только верхний уровень. Поддерживаются PDF, TXT, MD, CSV, XML, HTML,
+DOCX и RTF. Скрытые каталоги пропускаются. Результат — черновые графы и кейсы,
+которые обязан проверить эксперт.
 
 Проверка дат является техническим гейтом согласованности: результат не может
 начинаться раньше даты источника, а дата окончания не может быть раньше даты

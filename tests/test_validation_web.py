@@ -126,7 +126,7 @@ def test_post_errors_explain_what_is_wrong(tmp_path):
         (
             {"score": "5"},
             ("x.exe", b"MZ"),
-            "Не удалось обработать файл x.exe: Поддерживаются PDF",
+            "Не удалось обработать файл x.exe: формат .exe не поддерживается",
         ),
         ({"score": "5"}, ("a.docx", b"not a zip"), "Не удалось обработать файл a.docx:"),
     ]

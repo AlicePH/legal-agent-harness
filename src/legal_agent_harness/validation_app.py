@@ -1,6 +1,6 @@
 """Автономный контур экспертной проверки извлечения поправок (stdlib-only)."""
 from __future__ import annotations
-import datetime as dt, hashlib, html, json, os, re, secrets, urllib.request, urllib.error, uuid, zipfile
+import datetime as dt, hashlib, html, json, os, re, secrets, urllib.request, urllib.error, uuid
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -10,31 +10,11 @@ from .core import (
     redact,
     validate_case,
 )
+from .documents import SUPPORTED_EXTENSIONS, text_from_bytes as _text_from_bytes
 
 PREDICATES = {"изменена", "дополнена", "введена", "изложена_в_новой_редакции", "признана_утратившей_силу", "исключена", "уточнена"}
 MAX_UPLOAD = 20 * 1024 * 1024
 FORM_DEFAULTS = {"authority": "не указан", "jurisdiction": "RU", "score": "", "comments": ""}
-
-def _text_from_bytes(name: str, data: bytes) -> str:
-    ext = Path(name).suffix.lower()
-    if ext in (".txt", ".md", ".csv", ".xml"):
-        return data.decode("utf-8", "replace")
-    if ext in (".html", ".htm"):
-        return html.unescape(re.sub(r"<[^>]+>", " ", data.decode("utf-8", "replace")))
-    if ext == ".rtf":
-        s = data.decode("utf-8", "replace")
-        s = re.sub(r"\\'[0-9a-fA-F]{2}", "", s)
-        return re.sub(r"\\[a-z]+\d*|[{}]", " ", s)
-    if ext == ".docx":
-        with zipfile.ZipFile(__import__("io").BytesIO(data)) as z:
-            xml = z.read("word/document.xml").decode("utf-8", "replace")
-        return html.unescape(re.sub(r"<[^>]+>", " ", xml))
-    if ext == ".pdf":
-        # Без сторонних библиотек извлекаем читаемые PDF-строки; OCR не обещается.
-        s = data.decode("latin-1", "ignore")
-        s = re.sub(r"\\[0-9]+", " ", s)
-        return "\n".join(re.findall(r"[\x20-\x7eА-Яа-яЁё№«»„“”–—]{3,}", s))
-    raise ValueError("Поддерживаются PDF, TXT, HTML, DOCX и RTF")
 
 def _date(text: str) -> str | None:
     m = re.search(r"(?<!\d)(20\d{2})[.\-/](\d{1,2})(?:[.\-/](\d{1,2}))?", text)

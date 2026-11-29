@@ -10,12 +10,17 @@ permissions:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) больше не предоставляет Python 3.9 в setup-python.
+    # Минимальная версия из pyproject.toml проверяется на 22.04, актуальная — на latest.
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # Минимальная версия из pyproject.toml и актуальная.
-        python-version: ["3.9", "3.13"]
+        include:
+          - os: ubuntu-22.04
+            python-version: "3.9"
+          - os: ubuntu-latest
+            python-version: "3.13"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

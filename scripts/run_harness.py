@@ -8,6 +8,8 @@
   replay          прогнать кейсы через заготовленные ответы
   report          вывести отчёт по прогону
   validate-graph  проверить уникальность узлов и ссылки графа
+  import-calibrations  импортировать размеченные калибровки в кейсы
+  extract-documents    обработать локальные акты из файлов и каталогов
 
 Коды возврата:
   0 — успех; 1 — ошибка; 2 — ошибка аргументов (argparse).
@@ -19,6 +21,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 # Разрешаем запуск без установки пакета (src-layout).
 _SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
@@ -36,11 +39,18 @@ for _stream in (sys.stdout, sys.stderr):
 
 from legal_agent_harness import (  # noqa: E402
     CaseValidationError,
+    DocumentError,
     HarnessError,
     Redactor,
+    analyze_sessions,
     build_cases,
+    cases_from_records,
+    discover_documents,
+    load_calibration_records,
     load_cases,
+    load_document,
     load_responses,
+    render_insights,
     run_case,
     validate_case,
     validate_graph,
@@ -53,6 +63,7 @@ from legal_agent_harness.core import (  # noqa: E402
     _DuplicateKeyError,
     _reject_duplicate_keys,
 )
+from legal_agent_harness.validation_app import extract_graph  # noqa: E402
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -237,6 +248,143 @@ def cmd_export_cases(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _session_paths(raw: str):
+    """Возвращает файлы session.jsonl для файла или каталога с сессиями."""
+    path = Path(raw)
+    if path.is_file():
+        return [str(path)]
+    if path.is_dir():
+        return sorted(str(item) for item in path.rglob("session.jsonl"))
+    raise HarnessError(f"путь к сессиям не найден: {raw}")
+
+
+def cmd_import_calibrations(args: argparse.Namespace) -> int:
+    """Импортирует размеченные записи датасета в кейсы harness."""
+    try:
+        records = load_calibration_records(args.records)
+        cases = cases_from_records(records)
+        text = "".join(
+            json.dumps(case, ensure_ascii=False) + "\n" for case in cases
+        )
+        text.encode("utf-8")
+    except (HarnessError, ValueError, UnicodeError, OSError) as exc:
+        print(f"ОШИБКА импорта калибровок: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+    if args.out:
+        try:
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            with open(args.out, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        except OSError as exc:
+            print(f"ОШИБКА записи кейсов: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+    print(text, end="")
+    print(
+        f"Импортировано кейсов: {len(cases)}. Требуется проверка экспертом.",
+        file=sys.stderr,
+    )
+
+    if args.insights:
+        try:
+            sessions = (
+                analyze_sessions(_session_paths(args.sessions))
+                if args.sessions
+                else None
+            )
+            markdown = render_insights(records, sessions, args.snapshot_date)
+            Path(args.insights).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.insights).write_text(markdown, encoding="utf-8")
+        except (HarnessError, ValueError, OSError) as exc:
+            print(f"ОШИБКА записи сводки: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+        print(f"Сводка записана: {args.insights}", file=sys.stderr)
+    return EXIT_OK
+
+
+def cmd_extract_documents(args: argparse.Namespace) -> int:
+    """Извлекает поправки из локальных файлов, каталогов и субдиректорий."""
+    try:
+        references = discover_documents(
+            args.paths, recursive=not args.no_recursive
+        )
+    except DocumentError as exc:
+        print(f"ОШИБКА поиска документов: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    if not references:
+        print(
+            f"ОШИБКА: в указанных путях нет документов поддерживаемых форматов",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+
+    redactor = Redactor()
+    output = Path(args.out) if args.out else None
+    if output is not None:
+        (output / "graphs").mkdir(parents=True, exist_ok=True)
+    summaries = []
+    cases = []
+    failures = 0
+    for index, reference in enumerate(references, start=1):
+        try:
+            document = load_document(reference)
+            identifier = document.relative_path.as_posix()
+            graph = extract_graph(
+                identifier,
+                document.data,
+                args.authority,
+                args.jurisdiction,
+            )
+        except (DocumentError, ValueError, OSError) as exc:
+            failures += 1
+            print(
+                f"ПРОПУСК {reference.relative_path.as_posix()}: {exc}",
+                file=sys.stderr,
+            )
+            continue
+        graph_path = None
+        if output is not None:
+            graph_path = output / "graphs" / f"{index:03d}-{document.sha256[:12]}.json"
+            graph_path.write_text(
+                json.dumps(graph, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        cases.extend(build_cases(graph))
+        summaries.append(
+            {
+                "path": identifier,
+                "sha256": document.sha256,
+                "records": len(graph["records"]),
+                "edges": len(graph["edges"]),
+                "graph": (
+                    graph_path.relative_to(output).as_posix()
+                    if graph_path is not None
+                    else None
+                ),
+            }
+        )
+
+    if args.cases:
+        text = "".join(
+            json.dumps(case, ensure_ascii=False) + "\n"
+            for case in redactor.scrub(cases)
+        )
+        try:
+            Path(args.cases).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.cases).write_text(text, encoding="utf-8")
+        except OSError as exc:
+            print(f"ОШИБКА записи кейсов: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+
+    print(json.dumps(summaries, ensure_ascii=False, indent=2))
+    print(
+        f"Обработано документов: {len(summaries)}; пропущено: {failures}; "
+        f"черновых кейсов: {len(cases)}. Требуется проверка экспертом.",
+        file=sys.stderr,
+    )
+    return EXIT_OK if summaries else EXIT_ERROR
+
+
 def _print_comparison_feedback(events: object) -> None:
     """Печатает результаты сравнения полей за последний раунд."""
     if not isinstance(events, list):
@@ -351,6 +499,60 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_graph.add_argument("graph", help="путь к JSON-графу")
     p_graph.set_defaults(func=cmd_validate_graph)
+
+    p_import = sub.add_parser(
+        "import-calibrations",
+        help="импортировать размеченные калибровки в кейсы",
+        description="Преобразование records.jsonl датасета в кейсы harness (офлайн).",
+    )
+    p_import.add_argument("records", help="путь к records.jsonl датасета калибровок")
+    p_import.add_argument("--out", help="файл JSONL для кейсов")
+    p_import.add_argument(
+        "--insights", help="файл markdown со сводкой по датасету"
+    )
+    p_import.add_argument(
+        "--sessions",
+        help="файл session.jsonl или каталог с сессиями для сводки",
+    )
+    p_import.add_argument(
+        "--snapshot-date",
+        help="дата снимка для сводки (по умолчанию сегодня)",
+    )
+    p_import.set_defaults(func=cmd_import_calibrations)
+
+    p_documents = sub.add_parser(
+        "extract-documents",
+        help="обработать локальные акты из файлов и каталогов",
+        description=(
+            "Обход указанных файлов и каталогов (по умолчанию со всеми "
+            "субдиректориями) и черновое извлечение поправок."
+        ),
+    )
+    p_documents.add_argument(
+        "--paths",
+        nargs="+",
+        required=True,
+        metavar="ПУТЬ",
+        help="файлы и/или каталоги с уже скачанными актами",
+    )
+    p_documents.add_argument(
+        "--out", help="каталог для JSON-графов (graphs/ внутри него)"
+    )
+    p_documents.add_argument(
+        "--cases", help="файл JSONL для черновых кейсов из всех документов"
+    )
+    p_documents.add_argument(
+        "--authority", default="не указан", help="орган для поля source.authority"
+    )
+    p_documents.add_argument(
+        "--jurisdiction", default="OTHER", help="юрисдикция источника"
+    )
+    p_documents.add_argument(
+        "--no-recursive",
+        action="store_true",
+        help="не обходить субдиректории",
+    )
+    p_documents.set_defaults(func=cmd_extract_documents)
 
     return parser
 

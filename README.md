@@ -22,6 +22,12 @@ Harness задаёт жёсткий формат кейса (источник + 
 - Два адаптера: `replay` (заготовленные JSON-ответы) и `local-process`
   (только локальный процесс, с таймаутом и лимитом размера вывода).
   Скрытых сетевых вызовов нет.
+- Политика извлечения `docs/EXTRACTION-POLICY.md` собрана по размеченному
+  датасету `lawful-good-project/legal-agent-calibrations`.
+- Поиск и скачивание актов с `publication.pravo.gov.ru` — отдельный инструмент
+  `tools/pravo_scraper.py`; harness остаётся офлайн.
+- Работа с уже скачанными актами в каталоге, всех его субдиректориях или
+  нескольких перечисленных каталогах — `extract-documents`.
 
 ## Структура
 
@@ -33,10 +39,15 @@ schemas/calibration_case.schema.json
 src/legal_agent_harness/__init__.py
 src/legal_agent_harness/core.py
 src/legal_agent_harness/adapters.py
+src/legal_agent_harness/calibration.py
+src/legal_agent_harness/documents.py
 scripts/run_harness.py
 examples/cases.jsonl
 examples/responses.jsonl
+examples/calibration_cases.jsonl
 tests/test_harness.py
+docs/EXTRACTION-POLICY.md
+tools/pravo_scraper.py
 .opencode/skills/legal-agent-calibration-harness/SKILL.md
 ```
 
@@ -198,6 +209,77 @@ python scripts/run_harness.py validate-graph out/graph.json
 тот же граф или вызывает `GraphValidationError`. Это проверка ID и ссылок,
 а не полная проверка JSON Schema или юридической достоверности. Проверка
 содержания поправок экспертом остаётся обязательной.
+
+## Политика извлечения и размеченные калибровки
+
+`docs/EXTRACTION-POLICY.md` — рабочая политика агента, собранная по 26 записям
+`amendment` и 9 экспертным сессиям датасета
+`lawful-good-project/legal-agent-calibrations` (снимок 2026-11-29). Она
+фиксирует координату нормы, выбор predicate, даты, доказательство и типовые
+ошибки. Сводные цифры — `docs/CALIBRATION-FINDINGS.md`.
+
+Кейсы из размеченных записей импортируются офлайн:
+
+```bash
+python scripts/run_harness.py import-calibrations records.jsonl \
+  --out examples/calibration_cases.jsonl \
+  --sessions calibrations \
+  --insights docs/CALIBRATION-FINDINGS.md \
+  --snapshot-date 2026-11-29
+python scripts/run_harness.py validate-cases examples/calibration_cases.jsonl
+```
+
+Импорт переносит только юридически значимые поля; `review`, `provenance` и
+`figures` в кейс не попадают. Кейсы остаются черновиками.
+
+## Поиск и скачивание актов
+
+Сеть использует только отдельный инструмент `tools/pravo_scraper.py`; сам
+harness остаётся офлайн.
+
+```bash
+# Поиск по названию и дате акта, только метаданные
+python tools/pravo_scraper.py \
+  --query "Гражданский кодекс" \
+  --document-date-from 2020-01-01 --document-date-to 2024-12-31 \
+  --metadata-only --output out/search-gk
+
+# Период публикации и типы документов
+python tools/pravo_scraper.py \
+  --published-from 2022-12-01 --published-to 2022-12-31 \
+  --document-types 1,2 --output out/pravo-2022-12
+
+# Конкретный акт по номеру публикации
+python tools/pravo_scraper.py \
+  --eo-number 0001202212050001 --output out/act
+```
+
+`--output` — новый пустой каталог. Инструмент пишет `manifest.json`,
+`documents/*.json` и, если PDF не отключён, `pdf/*.pdf`.
+
+## Локальный корпус
+
+Уже скачанные документы обрабатываются без повторной загрузки:
+
+```bash
+# Каталог и все субдиректории
+python scripts/run_harness.py extract-documents \
+  --paths C:\corpus\laws --out out/corpus --cases out/corpus_cases.jsonl
+
+# Несколько каталогов и отдельный файл
+python scripts/run_harness.py extract-documents \
+  --paths C:\corpus\gk C:\corpus\fz D:\acts\147-fz.pdf \
+  --out out/mixed --cases out/mixed_cases.jsonl
+
+# Только верхний уровень
+python scripts/run_harness.py extract-documents \
+  --paths C:\corpus\laws --no-recursive
+```
+
+Поддерживаются PDF, TXT, MD, CSV, XML, HTML, DOCX и RTF; скрытые каталоги
+пропускаются. PDF с текстовым слоем обрабатывается через `pypdf`, если он
+установлен; OCR не выполняется. Черновые графы и кейсы требуют проверки
+эксперта.
 
 ## Тесты
 
