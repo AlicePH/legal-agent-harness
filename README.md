@@ -212,7 +212,7 @@ python scripts/run_harness.py validate-graph out/graph.json
 
 ## Политика извлечения и размеченные калибровки
 
-`docs/EXTRACTION-POLICY.md` — рабочая политика агента, собранная по 234 записям
+`docs/EXTRACTION-POLICY.md` — рабочая политика агента, собранная по 228 записям
 `amendment` и 9 экспертным сессиям датасета
 `lawful-good-project/legal-agent-calibrations` (снимок 2026-11-29). Она
 фиксирует координату нормы, выбор predicate, даты, доказательство и типовые

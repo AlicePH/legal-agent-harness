@@ -90,7 +90,7 @@ def test_cases_from_records_skips_other_profiles():
 def test_committed_calibration_cases_are_valid():
     path = ROOT / "examples" / "calibration_cases.jsonl"
     cases = load_cases(str(path))
-    assert len(cases) == 234
+    assert len(cases) == 228
     by_id = {case["case_id"]: case for case in cases}
     assert by_id["8mvr3-amd-2"]["expected"]["predicate"] == "изложена_в_новой_редакции"
     assert by_id["chikishev_id-amd-2"]["expected"]["effective_from"] == "2014-10-01"
