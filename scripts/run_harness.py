@@ -9,6 +9,7 @@
   report          вывести отчёт по прогону
   validate-graph  проверить уникальность узлов и ссылки графа
   import-calibrations  импортировать размеченные калибровки в кейсы
+  audit-calibrations   проверить структуру и дубликаты калибровок
   extract-documents    обработать локальные акты из файлов и каталогов
 
 Коды возврата:
@@ -43,6 +44,7 @@ from legal_agent_harness import (  # noqa: E402
     HarnessError,
     Redactor,
     analyze_sessions,
+    audit_records,
     build_cases,
     cases_from_records,
     discover_documents,
@@ -50,6 +52,7 @@ from legal_agent_harness import (  # noqa: E402
     load_cases,
     load_document,
     load_responses,
+    render_audit_report,
     render_insights,
     run_case,
     validate_case,
@@ -306,6 +309,31 @@ def cmd_import_calibrations(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_audit_calibrations(args: argparse.Namespace) -> int:
+    """Проверяет структурные инварианты выгрузки калибровок."""
+    try:
+        records = load_calibration_records(args.records)
+        report = audit_records(records)
+        text = json.dumps(report, ensure_ascii=False, indent=2)
+        markdown = render_audit_report(report, Path(args.records).name)
+    except (HarnessError, ValueError, UnicodeError, OSError) as exc:
+        print(f"ОШИБКА аудита калибровок: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    if args.json:
+        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.json).write_text(text + "\n", encoding="utf-8")
+    if args.report:
+        Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.report).write_text(markdown, encoding="utf-8")
+    print(text)
+    print(
+        f"Аудит: записей {report['records']}, ошибок "
+        f"{report['error_count']}, предупреждений {report['warning_count']}.",
+        file=sys.stderr,
+    )
+    return EXIT_ERROR if report["error_count"] else EXIT_OK
+
+
 def cmd_extract_documents(args: argparse.Namespace) -> int:
     """Извлекает поправки из локальных файлов, каталогов и субдиректорий."""
     try:
@@ -523,6 +551,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="дата снимка для сводки (по умолчанию сегодня)",
     )
     p_import.set_defaults(func=cmd_import_calibrations)
+
+    p_audit = sub.add_parser(
+        "audit-calibrations",
+        help="проверить структуру и дубликаты выгрузки калибровок",
+        description=(
+            "Аудит records.jsonl: norm_id, article, amending_doc, даты, "
+            "цитаты и дубликаты."
+        ),
+    )
+    p_audit.add_argument("records", help="путь к records.jsonl")
+    p_audit.add_argument("--json", help="файл JSON-отчёта")
+    p_audit.add_argument("--report", help="файл markdown-отчёта")
+    p_audit.set_defaults(func=cmd_audit_calibrations)
 
     p_documents = sub.add_parser(
         "extract-documents",

@@ -53,6 +53,8 @@
 ```bash
 python -m pytest -q
 python scripts/run_harness.py validate-cases examples/amendments.jsonl
+python scripts/run_harness.py audit-calibrations records.jsonl \
+  --report docs/DATASET-AUDIT.md
 python scripts/run_harness.py replay \
   --cases examples/amendments.jsonl \
   --responses examples/amendments_responses.jsonl

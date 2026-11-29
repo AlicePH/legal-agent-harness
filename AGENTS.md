@@ -34,15 +34,17 @@
 - `src/legal_agent_harness/core.py` — валидация, события, `run_case`, редакция.
 - `src/legal_agent_harness/adapters.py` — `ReplayAdapter`, `LocalProcessAdapter`.
 - `src/legal_agent_harness/calibration.py` — импорт размеченных калибровок.
+- `src/legal_agent_harness/audit.py` — структурный аудит записей и дубликатов.
 - `src/legal_agent_harness/documents.py` — поиск и чтение локального корпуса.
 - `scripts/run_harness.py` — CLI (`validate-cases`, `run`, `replay`, `report`,
-  `import-calibrations`, `extract-documents`).
+  `import-calibrations`, `audit-calibrations`, `extract-documents`).
 - `schemas/calibration_case.schema.json` — JSON Schema кейса.
 - `examples/` — образцы кейсов и ответов.
 - `tests/test_harness.py` — модульные тесты (без сети).
 - `docs/AMENDMENT-EXTRACTION.md` — профиль извлечения изменений в НПА.
 - `docs/EXTRACTION-POLICY.md` — политика извлечения по размеченным данным.
 - `docs/CALIBRATION-FINDINGS.md` — сводка калибровочного датасета.
+- `docs/DATASET-AUDIT.md` — аудит структуры и дубликатов выгрузки.
 - `examples/calibration_cases.jsonl` — кейсы, импортированные из датасета.
 - `tools/pravo_scraper.py` — поиск и загрузка актов с pravo.gov.ru.
 

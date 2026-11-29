@@ -41,12 +41,14 @@ src/legal_agent_harness/core.py
 src/legal_agent_harness/adapters.py
 src/legal_agent_harness/calibration.py
 src/legal_agent_harness/documents.py
+src/legal_agent_harness/audit.py
 scripts/run_harness.py
 examples/cases.jsonl
 examples/responses.jsonl
 examples/calibration_cases.jsonl
 tests/test_harness.py
 docs/EXTRACTION-POLICY.md
+docs/DATASET-AUDIT.md
 tools/pravo_scraper.py
 .opencode/skills/legal-agent-calibration-harness/SKILL.md
 ```
@@ -227,10 +229,14 @@ python scripts/run_harness.py import-calibrations records.jsonl \
   --insights docs/CALIBRATION-FINDINGS.md \
   --snapshot-date 2026-11-29
 python scripts/run_harness.py validate-cases examples/calibration_cases.jsonl
+python scripts/run_harness.py audit-calibrations records.jsonl \
+  --report docs/DATASET-AUDIT.md --json out/audit.json
 ```
 
 Импорт переносит только юридически значимые поля; `review`, `provenance` и
-`figures` в кейс не попадают. Кейсы остаются черновиками.
+`figures` в кейс не попадают. Кейсы остаются черновиками. Аудит проверяет
+`norm_id`, `article`, `amending_doc`, даты, цитаты и дубликаты; отчёт
+`docs/DATASET-AUDIT.md` — очередь на экспертную проверку.
 
 ## Поиск и скачивание актов
 

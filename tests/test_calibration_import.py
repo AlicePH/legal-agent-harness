@@ -63,7 +63,7 @@ def test_record_to_case_carries_legal_fields():
     }
     assert case["expected"]["norm_id"] == "гк-рф/ст.1252/п.5_1"
     assert case["expected"]["predicate"] == "введена"
-    assert case["expected"]["subject"] == "ГК РФ ст.1252 п.5_1"
+    assert case["expected"]["subject"] == "гк-рф ст.1252 п.5_1"
     assert case["expected"]["object"].startswith("Федеральный закон")
     assert case["expected"]["effective_from"] == "2017-07-12"
     assert case["expected"]["effective_to"] is None

@@ -12,6 +12,8 @@ provenance, figures, evidence_quote). Лишние поля отбрасываю
 
 from __future__ import annotations
 
+import copy
+import re
 from collections import Counter
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -57,6 +59,76 @@ def load_calibration_records(path: str) -> List[Dict[str, Any]]:
     return records
 
 
+_LAW_SLUGS = {
+    "149-фз": "фз-149",
+    "фз-об-информации": "фз-149",
+    "фз-149": "фз-149",
+    "316-фз": "фз-316",
+    "фз-316": "фз-316",
+    "фз-316-фз": "фз-316",
+    "фз-316-о-патентных-поверенных": "фз-316",
+    "фз-о-коммерческой-тайне": "фз-98-о-коммерческой-тайне",
+    "фз-98-о-коммерческой-тайне": "фз-98-о-коммерческой-тайне",
+}
+
+
+def _law_slug(value: str) -> str:
+    text = " ".join(str(value or "").split()).casefold().replace("ё", "е")
+    if text in _LAW_SLUGS:
+        return _LAW_SLUGS[text]
+    match = re.search(r"(\d+)[- ]?фз", text)
+    if match:
+        return "фз-" + match.group(1)
+    text = re.sub(r"[^a-z0-9а-я-]+", "-", text).strip("-")
+    return text or "нпа"
+
+
+def _canonical_suffix(suffix: str) -> str:
+    suffix = re.sub(r"^статья-", "ст.", suffix.strip())
+    match = re.match(r"^ч\.([0-9.\-]+)-ст\.([0-9.\-]+)$", suffix)
+    if match:
+        return f"ст.{match.group(2)}/ч.{match.group(1)}"
+    match = re.match(r"^п\.([0-9.\-]+)-ст\.([0-9.\-]+)$", suffix)
+    if match:
+        return f"ст.{match.group(2)}/п.{match.group(1)}"
+    return suffix
+
+
+def normalize_record(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Приводит запись к каноническому norm_id/article/source_law.
+
+    Функция не переименовывает record_id и не выдумывает даты или реквизиты
+    акта. Она исправляет только структурные расхождения, которые встретились
+    в открытых PR: префикс norm_id, пустой article и несовпадение source_law.
+    """
+    normalized = copy.deepcopy(record)
+    norm = normalized.get("norm")
+    if not isinstance(norm, dict):
+        return normalized
+    source_law = str(norm.get("source_law") or "").strip()
+    norm_id = str(norm.get("norm_id") or "").strip()
+    if not norm_id:
+        norm_id = str(norm.get("article") or "").strip()
+    if re.match(r"^(ст|статья|ч|п|абз|пп|не)[.-]", norm_id):
+        prefix, suffix = "", norm_id
+    elif "/" in norm_id:
+        prefix, suffix = norm_id.split("/", 1)
+    else:
+        prefix, suffix = "", norm_id
+    suffix = _canonical_suffix(suffix)
+    slug = _law_slug(source_law)
+    if not prefix or re.match(r"^(ст|статья|ч|п|абз|пп|не)[.-]", prefix):
+        prefix = slug
+    else:
+        prefix = _law_slug(prefix)
+    norm["norm_id"] = re.sub(r"/+", "/", f"{prefix}/{suffix}").lstrip("/")
+    if not str(norm.get("article") or "").strip():
+        norm["article"] = suffix or "не определено"
+    norm["source_law"] = norm["norm_id"].split("/", 1)[0]
+    normalized["norm"] = norm
+    return normalized
+
+
 def _authority_for(amending_doc: str) -> str:
     text = amending_doc.casefold().replace("ё", "е")
     if "правительств" in text:
@@ -91,6 +163,7 @@ def record_to_case(record: Dict[str, Any]) -> Dict[str, Any]:
     """Преобразует одну запись amendment в кейс схемы calibration_case."""
     if not isinstance(record, dict):
         raise CalibrationError("запись должна быть JSON-объектом")
+    record = normalize_record(record)
     record_id = record.get("record_id")
     if not isinstance(record_id, str) or not record_id.strip():
         raise CalibrationError("у записи отсутствует record_id")

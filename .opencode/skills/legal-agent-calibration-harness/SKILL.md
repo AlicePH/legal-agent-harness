@@ -22,6 +22,8 @@ python scripts/run_harness.py replay --cases examples/cases.jsonl \
   --responses examples/responses.jsonl
 python scripts/run_harness.py import-calibrations records.jsonl \
   --out examples/calibration_cases.jsonl
+python scripts/run_harness.py audit-calibrations records.jsonl \
+  --report docs/DATASET-AUDIT.md
 python scripts/run_harness.py extract-documents \
   --paths C:\corpus\laws --out out/corpus --cases out/corpus_cases.jsonl
 python scripts/run_harness.py report out.json
@@ -71,6 +73,9 @@ python scripts/run_harness.py report out.json
   `--no-recursive` оставляет только верхний уровень.
 - Импорт размеченных данных: `python scripts/run_harness.py
   import-calibrations records.jsonl --out ... --insights ...`.
+- Аудит структуры и дубликатов: `python scripts/run_harness.py
+  audit-calibrations records.jsonl --report docs/DATASET-AUDIT.md`. Предупреждения
+  `date_missing_in_evidence` — очередь на проверку, а не автоматическая ошибка.
 
 ## Инварианты
 
