@@ -75,6 +75,10 @@ EPILOG = (
     "--responses examples/responses.jsonl\n"
     "  python scripts/run_harness.py run --cases examples/cases.jsonl "
     '--command "python agent.py" --timeout 10 --max-output-bytes 200000\n'
+    "  python scripts/run_harness.py import-calibrations records.jsonl "
+    "--out examples/calibration_cases.jsonl\n"
+    "  python scripts/run_harness.py extract-documents --paths corpus "
+    "--out out/corpus --cases out/corpus_cases.jsonl\n"
 )
 
 

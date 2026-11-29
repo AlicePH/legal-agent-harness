@@ -12,7 +12,6 @@ from .core import (
 )
 from .documents import SUPPORTED_EXTENSIONS, text_from_bytes as _text_from_bytes
 
-SUPPORTED_EXTENSIONS = (".pdf", ".txt", ".md", ".csv", ".xml", ".html", ".htm", ".docx", ".rtf")
 PREDICATES = {"изменена", "дополнена", "введена", "изложена_в_новой_редакции", "признана_утратившей_силу", "исключена", "уточнена"}
 MAX_UPLOAD = 20 * 1024 * 1024
 FORM_DEFAULTS = {"authority": "не указан", "jurisdiction": "RU", "score": "", "comments": ""}
