@@ -1246,8 +1246,22 @@ def build_parser():
     selection.add_argument(
         "--published-from", help="начало периода публикации, ГГГГ-ММ-ДД"
     )
+    selection.add_argument(
+        "--query",
+        help="поиск по названию/реквизитам в заголовке акта (параметр Name)",
+    )
     parser.add_argument(
         "--published-to", help="конец периода, ГГГГ-ММ-ДД (включительно)"
+    )
+    parser.add_argument(
+        "--document-date-from", help="начало периода даты акта, ГГГГ-ММ-ДД"
+    )
+    parser.add_argument(
+        "--document-date-to", help="конец периода даты акта, ГГГГ-ММ-ДД"
+    )
+    parser.add_argument(
+        "--document-types",
+        help="типы документов через запятую (числовые ID портала)",
     )
     parser.add_argument(
         "--output", type=Path, required=True, help="новый пустой каталог в out/"
@@ -1336,6 +1350,24 @@ def validate_args(parser, args):
         parser.error("для published-from требуется published-to")
     if args.published_to and not args.published_from:
         parser.error("published-to используется вместе с published-from")
+    if bool(args.document_date_from) != bool(args.document_date_to):
+        parser.error(
+            "document-date-from и document-date-to задаются вместе"
+        )
+    if args.document_date_from and args.document_date_from > args.document_date_to:
+        parser.error("период даты акта должен идти от ранней даты к поздней")
+    for value in (args.document_date_from, args.document_date_to):
+        if value:
+            try:
+                api_day(value)
+            except ValueError:
+                parser.error("даты акта задаются в формате ГГГГ-ММ-ДД")
+    if args.document_types:
+        parts = [part.strip() for part in args.document_types.split(",") if part.strip()]
+        if not parts or any(not part.isdigit() for part in parts):
+            parser.error("document-types задаётся числовыми ID через запятую")
+    if args.query is not None and not args.query.strip():
+        parser.error("query не может быть пустым")
     if args.metadata_only and args.pdftotext and not args.scan_omnibus:
         parser.error("pdftotext требует загрузки PDF")
     if args.metadata_only and args.ocr and not args.scan_omnibus:
@@ -1359,6 +1391,7 @@ def validate_args(parser, args):
 
 
 def build_query(parser, args):
+    """Параметры /api/Documents: период, название и типы документов."""
     query = {"PageSize": args.page_size, "SortedBy": 5}
     if args.published_from:
         try:
@@ -1372,6 +1405,22 @@ def build_query(parser, args):
             query = None
         if query is None or args.published_from > args.published_to:
             parser.error("период должен содержать даты ГГГГ-ММ-ДД от ранней к поздней")
+    if args.document_date_from:
+        try:
+            query.update(
+                {
+                    "DocumentDateFrom": api_day(args.document_date_from),
+                    "DocumentDateTo": api_day(args.document_date_to),
+                }
+            )
+        except ValueError:
+            parser.error("период даты акта задаётся датами ГГГГ-ММ-ДД")
+    if args.query:
+        query["Name"] = args.query.strip()
+    if args.document_types:
+        query["DocumentTypes"] = ",".join(
+            part.strip() for part in args.document_types.split(",") if part.strip()
+        )
     return query
 
 

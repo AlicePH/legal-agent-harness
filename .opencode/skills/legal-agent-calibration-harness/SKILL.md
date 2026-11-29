@@ -20,6 +20,10 @@ python -m pytest -q tests/test_harness.py
 python scripts/run_harness.py validate-cases examples/cases.jsonl
 python scripts/run_harness.py replay --cases examples/cases.jsonl \
   --responses examples/responses.jsonl
+python scripts/run_harness.py import-calibrations records.jsonl \
+  --out examples/calibration_cases.jsonl
+python scripts/run_harness.py extract-documents \
+  --paths C:\corpus\laws --out out/corpus --cases out/corpus_cases.jsonl
 python scripts/run_harness.py report out.json
 ```
 
@@ -40,11 +44,33 @@ python scripts/run_harness.py report out.json
 
 ## Профиль amendments
 
-Для `source.doc_type=amending_act` читай `docs/AMENDMENT-EXTRACTION.md` и
-используй `examples/amendments.jsonl`. Проверяй юрисдикцию, реквизиты акта,
-редакцию нормы, точную координату, канонический тип изменения и временную
-согласованность. Автоматическое совпадение никогда не является юридическим
-одобрением.
+Для `source.doc_type=amending_act` сначала прочитай
+`docs/EXTRACTION-POLICY.md` — она собрана по размеченным калибровкам и
+фиксирует координату, predicate, даты, доказательство и типовые ошибки. Затем
+используй `examples/amendments.jsonl` и `examples/calibration_cases.jsonl`.
+Проверяй юрисдикцию, реквизиты акта, редакцию нормы, точную координату,
+канонический тип изменения и временную согласованность. Автоматическое
+совпадение никогда не является юридическим одобрением.
+
+Короткие правила:
+
+- `norm_id` — до пункта/подпункта/абзаца; «строка 11» и имя файла не являются
+  правовой координатой.
+- «дополнить словами» — `изменена`, «дополнить пунктом/абзацем» — `дополнена`.
+- дата изменения может отличаться от общей даты акта (специальный срок
+  вступления в силу).
+- цитата — из изменяющего акта; сноска консолидированного текста не заменяет её.
+
+## Поиск и локальный корпус
+
+- Скачивание и поиск: `python tools/pravo_scraper.py --query "..." --output ...`
+  (или `--published-from/--published-to`, `--eo-number`). Сеть использует только
+  этот инструмент; harness остаётся офлайн.
+- Уже скачанные акты: `python scripts/run_harness.py extract-documents
+  --paths каталог1 каталог2 файл.pdf`. По умолчанию обходятся все субдиректории;
+  `--no-recursive` оставляет только верхний уровень.
+- Импорт размеченных данных: `python scripts/run_harness.py
+  import-calibrations records.jsonl --out ... --insights ...`.
 
 ## Инварианты
 
